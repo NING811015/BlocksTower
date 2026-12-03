@@ -6,7 +6,8 @@
 <title>代墊帳本</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:#c7f0ff;max-width:430px;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;}
+html{height:100%;overflow:hidden;}
+body{font-family:Arial,sans-serif;background:#c7f0ff;max-width:430px;height:100dvh;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;}
 .hud{
 background:#0B4F7A;
 box-shadow:0 4px 12px rgba(0,0,0,.25);
@@ -58,9 +59,9 @@ font-weight:700;
 .col{flex:1;display:flex;flex-direction:column;min-height:0;}
 .towerbox{
 flex:1;
-min-height:180px;
+min-height:0;
 background:#ffffff;
-border:1.5px solid #94A3B8;
+border:1px solid rgba(11,79,122,0.16);
 border-radius:20px;
 padding:10px;
 display:flex;
@@ -326,32 +327,22 @@ background: #E2E8F0;
   window.onload = loadData;
 
   (function setupKeyboardViewport() {
-    function scrollFocusedForm() {
-      const active = document.activeElement;
-      if (!active || active.tagName !== 'INPUT') return;
-      const formEl = active.closest('.form');
-      if (formEl) {
-        formEl.scrollIntoView({ block: 'end', behavior: 'smooth' });
-      }
-    }
+    if (!window.visualViewport) return;
 
-    if (window.visualViewport) {
-      const updateBottomPadding = function() {
-        const kbHeight = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);
-        document.body.style.paddingBottom = kbHeight > 0 ? (kbHeight + 'px') : '';
-        if (kbHeight > 0) {
-          setTimeout(scrollFocusedForm, 50);
-        }
-      };
-      window.visualViewport.addEventListener('resize', updateBottomPadding);
-      window.visualViewport.addEventListener('scroll', updateBottomPadding);
-    }
+    const syncHeight = function() {
+      document.body.style.height = Math.round(window.visualViewport.height) + 'px';
+      window.scrollTo(0, 0);
+      const leftTower = document.getElementById('left-tower');
+      const rightTower = document.getElementById('right-tower');
+      if (leftTower) leftTower.scrollTop = leftTower.scrollHeight;
+      if (rightTower) rightTower.scrollTop = rightTower.scrollHeight;
+    };
 
-    document.querySelectorAll('.form input').forEach(function(inputEl) {
-      inputEl.addEventListener('focus', function() {
-        setTimeout(scrollFocusedForm, 250);
-      });
+    window.visualViewport.addEventListener('resize', syncHeight);
+    window.visualViewport.addEventListener('scroll', function() {
+      window.scrollTo(0, 0);
     });
+    syncHeight();
   })();
 
   window.addEventListener('beforeunload', function(e) {
