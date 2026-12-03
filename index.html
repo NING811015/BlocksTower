@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>代墊帳本</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#c7f0ff;max-width:430px;margin:0 auto;overflow:hidden;}
+.hud{
+background:#0B4F7A;
+box-shadow:0 4px 12px rgba(0,0,0,.25);
+height:52px;
+position:relative;
+overflow:hidden;
+}
+
+/* V17唯一修改：三元素獨立定位 */
+.hud-label{
+position:absolute;
+left:18px;
+top:50%;
+transform:translateY(-50%);
+color:#F8FAFC;
+font-size:20px;
+font-weight:700;
+}
+
+.hud-score{
+position:absolute;
+left:50%;
+top:50%;
+transform:translate(-50%,-50%);
+font-size:40px;
+font-weight:900;
+color:#FDE047;
+line-height:1;
+white-space:nowrap;
+}
+
+.settle{
+position:absolute;
+right:18px;
+top:50%;
+transform:translateY(-50%);
+background:#ef5d59;
+box-shadow:0 3px 6px rgba(0,0,0,.25);
+color:#fff;
+border:none;
+border-radius:12px;
+padding:6px 12px;
+font-size:15px;
+font-weight:700;
+}
+
+.main{display:flex;gap:8px;padding:8px;}
+.col{flex:1;display:flex;flex-direction:column;}
+.towerbox{
+height:312px;
+background:#ffffff;
+border-radius:20px;
+padding:10px;
+display:flex;
+flex-direction:column;
+/* justify-content:flex-end; <-- 移除此行：修正 WebKit 容器溢出時滾動鎖死的 Bug */
+margin-bottom:8px;
+overflow-y:auto;
+}
+.block{
+height:32px;
+margin-top:3px;
+border-radius:10px;
+display:flex;
+align-items:center;
+box-shadow:0 1px 3px rgba(0,0,0,.08);
+flex-shrink:0;
+cursor: pointer;
+/* 防止長按選取文字或跳出原生選單 */
+user-select: none;
+-webkit-user-select: none;
+-webkit-touch-callout: none;
+}
+.yellow{background:#bbeffa}
+.purple{background:#FFEDD5}
+.money{
+width:50%;
+text-align:right;
+padding-right:8px;
+font-size:20px;
+font-weight:900;
+color:#36494F;
+}
+.item{
+flex:1;
+display:flex;
+justify-content:center;
+align-items:center;
+font-size:14px;
+color:#476169;
+}
+.form{
+background:#F8FAFC;
+box-shadow:0 2px 8px rgba(0,0,0,.08);
+border-radius:20px;
+padding:10px;
+}
+.formtitle{
+text-align:center;
+font-size:16px;
+font-weight:700;
+margin-bottom:8px;
+}
+input{
+width:100%;
+padding:7px;
+border:1px solid #E2E8F0;
+border-radius:10px;
+margin-bottom:6px;
+font-size:14px;
+}
+.send{
+width:100%;
+padding:7px;
+border:none;
+box-shadow:0 4px 8px rgba(0,0,0,.2);
+border-radius:12px;
+font-size:18px;
+font-weight:700;
+color:#fff;
+}
+.sendY{background:#0891B2}
+.sendP{background:#EA580C}
+
+/* 自訂美化提示視窗樣式 */
+.modal-overlay {
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.5);
+display:none;
+justify-content:center;
+align-items:center;
+z-index:9999;
+padding:20px;
+}
+.modal-box {
+background:#fff;
+padding:20px;
+border-radius:20px;
+max-width:320px;
+width:100%;
+text-align:center;
+box-shadow:0 8px 24px rgba(0,0,0,0.2);
+}
+.modal-text {
+font-size:16px;
+font-weight:700;
+margin-bottom:20px;
+color:#333;
+line-height:1.5;
+}
+.modal-btns {
+display:flex;
+gap:10px;
+justify-content:center;
+}
+.modal-btn {
+flex:1;
+padding:10px;
+border:none;
+border-radius:12px;
+font-size:16px;
+font-weight:700;
+}
+.modal-btn-confirm { background:#ef5d59; color:#fff; }
+.modal-btn-cancel { background:#ccc; color:#333; }
+.modal-btn-ok { background:#173a67; color:#fff; }
+
+/* 絕對定位結果與雙排快捷列樣式 */
+.input-wrapper {
+position: relative;
+width: 100%;
+margin-bottom: 6px;
+}
+.input-wrapper input {
+width: 100%;
+padding-right: 65px; /* 防文字與右側結果重疊 */
+margin-bottom: 0 !important;
+}
+.input-result {
+position: absolute;
+right: 8px;
+top: 50%;
+transform: translateY(-50%);
+font-size: 11px;
+font-weight: 700;
+color: #94A3B8; /* 淡色字 */
+pointer-events: none; /* 防止編輯與阻斷手勢 */
+user-select: none;
+white-space: nowrap;
+display: none;
+}
+.shortcut-grid {
+display: none; /* 聚焦時設為 grid */
+grid-template-columns: repeat(3, 1fr);
+gap: 2px;
+margin-bottom: 4px;
+height: 32px; /* 高度上限鎖定 32px */
+width: 100%;
+}
+.btn-grid {
+height: 15px; /* 單按鈕高度 */
+border: 1px solid #CBD5E1;
+background: #F8FAFC;
+border-radius: 4px;
+font-size: 11px;
+font-weight: 700;
+color: #475569;
+cursor: pointer;
+display: flex;
+align-items: center;
+justify-content: center;
+user-select: none;
+-webkit-user-select: none;
+padding: 0;
+margin: 0;
+box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+.btn-grid:active {
+background: #E2E8F0;
+}
+</style>
+</head>
+<body>
+
+<div class="hud">
+  <div class="hud-label" id="hud-label"></div>
+  <div class="hud-score" id="hud-score"></div>
+  <button class="settle" id="btn-settle" onclick="handleSettle()">結清</button>
+</div>
+
+<div class="main">
+  <div class="col">
+    <div class="towerbox" id="left-tower">
+      </div>
+    <div class="form">
+      <div class="formtitle" id="left-form-title">載入中...</div>
+      
+      <!-- 雙排快捷列：置中網格 -->
+      <div class="shortcut-grid" id="left-shortcuts">
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('left-amount', '+')" ontouchstart="event.preventDefault(); insertChar('left-amount', '+')">+</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('left-amount', '-')" ontouchstart="event.preventDefault(); insertChar('left-amount', '-')">-</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('left-amount', '*')" ontouchstart="event.preventDefault(); insertChar('left-amount', '*')">×</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('left-amount', '/')" ontouchstart="event.preventDefault(); insertChar('left-amount', '/')" style="grid-row: 2; grid-column: 1;">÷</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('left-amount', '(')" ontouchstart="event.preventDefault(); insertChar('left-amount', '(')" style="grid-row: 2; grid-column: 2;">(</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('left-amount', ')')" ontouchstart="event.preventDefault(); insertChar('left-amount', ')')" style="grid-row: 2; grid-column: 3;">)</button>
+      </div>
+
+      <div class="input-wrapper">
+        <input id="left-amount" type="text" inputmode="numeric" placeholder="金額" 
+               onfocus="showShortcuts('left')" 
+               onblur="hideShortcuts('left')" 
+               oninput="handleInputChange('left')">
+        <div class="input-result" id="left-result"></div>
+      </div>
+
+      <input id="left-item" placeholder="買了啥">
+      <button class="send sendY" id="btn-left-send" onclick="submitLeft()">送出</button>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="towerbox" id="right-tower">
+      </div>
+    <div class="form">
+      <div class="formtitle" id="right-form-title">載入中...</div>
+      
+      <!-- 雙排快捷列：置中網格 -->
+      <div class="shortcut-grid" id="right-shortcuts">
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('right-amount', '+')" ontouchstart="event.preventDefault(); insertChar('right-amount', '+')">+</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('right-amount', '-')" ontouchstart="event.preventDefault(); insertChar('right-amount', '-')">-</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('right-amount', '*')" ontouchstart="event.preventDefault(); insertChar('right-amount', '*')">×</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('right-amount', '/')" ontouchstart="event.preventDefault(); insertChar('right-amount', '/')" style="grid-row: 2; grid-column: 1;">÷</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('right-amount', '(')" ontouchstart="event.preventDefault(); insertChar('right-amount', '(')" style="grid-row: 2; grid-column: 2;">(</button>
+        <button type="button" class="btn-grid" onmousedown="event.preventDefault(); insertChar('right-amount', ')')" ontouchstart="event.preventDefault(); insertChar('right-amount', ')')" style="grid-row: 2; grid-column: 3;">)</button>
+      </div>
+
+      <div class="input-wrapper">
+        <input id="right-amount" type="text" inputmode="numeric" placeholder="金額" 
+               onfocus="showShortcuts('right')" 
+               onblur="hideShortcuts('right')" 
+               oninput="handleInputChange('right')">
+        <div class="input-result" id="right-result"></div>
+      </div>
+
+      <input id="right-item" placeholder="買了啥">
+      <button class="send sendP" id="btn-right-send" onclick="submitRight()">送出</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="custom-modal">
+  <div class="modal-box">
+    <div class="modal-text" id="modal-msg">提示訊息</div>
+    <div class="modal-btns" id="modal-actions">
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_URL = 'https://script.google.com/macros/s/AKfycbyyzA_J9RyOYUhXJ5B0pAxD4np00_5hmsmkAvG1tmfL0FQyUKVQ8R1TuXVLm9CFcig0/exec';
+
+  let currentUserA = '';
+  let currentUserB = '';
+  let leftRecords = [];
+  let rightRecords = [];
+  let pendingCount = 0;
+  let tempSeq = 0;
+
+  window.onload = loadData;
+
+  window.addEventListener('beforeunload', function(e) {
+    if (pendingCount > 0) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  function parseApiResponse(res) {
+    if (!res.ok) {
+      throw new Error('伺服器回應異常（HTTP ' + res.status + '）');
+    }
+    return res.text().then(function(text) {
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (e) {
+        throw new Error('後端回應格式錯誤，請確認已部署最新後端。');
+      }
+      if (!json || json.ok !== true) {
+        throw new Error((json && json.error) ? json.error : '操作失敗，請稍後再試。');
+      }
+      return json.data;
+    });
+  }
+
+  function apiGet(action) {
+    const url = API_URL + '?action=' + encodeURIComponent(action) + '&_t=' + Date.now();
+    return fetch(url, {
+      method: 'GET',
+      redirect: 'follow'
+    }).then(parseApiResponse);
+  }
+
+  function apiPost(action, payload) {
+    const body = Object.assign({ action: action }, payload || {});
+    return fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      redirect: 'follow'
+    }).then(parseApiResponse);
+  }
+
+  function handleError(err) {
+    setLoadingState(false);
+    const msg = (err && err.message) ? err.message : '網路或系統忙碌中，請稍後再試。';
+    showAlert('操作失敗：' + msg);
+  }
+
+  function loadData() {
+    setLoadingState(true);
+    apiGet('getData')
+      .then(renderData)
+      .catch(handleError);
+  }
+
+  function renderData(data) {
+    currentUserA = data.userA;
+    currentUserB = data.userB;
+    leftRecords = Array.isArray(data.leftTower) ? data.leftTower.slice() : [];
+    rightRecords = Array.isArray(data.rightTower) ? data.rightTower.slice() : [];
+
+    recalculateAndRender();
+    resetForms();
+    setLoadingState(false);
+  }
+
+  function recalculateAndRender() {
+    let totalA = 0;
+    let totalB = 0;
+
+    leftRecords.forEach(function(r) {
+      if (!r.isDeleting) {
+        totalA += Number(r.amount) || 0;
+      }
+    });
+    rightRecords.forEach(function(r) {
+      if (!r.isDeleting) {
+        totalB += Number(r.amount) || 0;
+      }
+    });
+
+    const balance = Math.abs(totalA - totalB);
+    let payer = '';
+    if (totalA > totalB) {
+      payer = currentUserB;
+    } else if (totalB > totalA) {
+      payer = currentUserA;
+    }
+
+    const labelEl = document.getElementById('hud-label');
+    const scoreEl = document.getElementById('hud-score');
+
+    if (balance === 0) {
+      labelEl.innerText = '';
+      scoreEl.innerText = 'Blocks Tower';
+      scoreEl.style.fontSize = '24px';
+    } else {
+      labelEl.innerText = payer + '給';
+      scoreEl.innerText = '$' + Math.round(balance); // 四捨五入成整數
+      scoreEl.style.fontSize = '40px';
+    }
+
+    document.getElementById('left-form-title').innerText = currentUserA + '付';
+    document.getElementById('right-form-title').innerText = currentUserB + '付';
+
+    buildTower('left-tower', leftRecords, 'yellow', 'left');
+    buildTower('right-tower', rightRecords, 'purple', 'right');
+  }
+
+  function buildTower(containerId, records, colorClass, side) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = ''; 
+    
+    if (!records || records.length === 0) return;
+
+    records.forEach(function(record, index) {
+      const block = document.createElement('div');
+      block.className = 'block ' + colorClass;
+      block.dataset.id = String(record.id);
+      block.style.opacity = (record.isPending || record.isDeleting) ? '0.55' : '1';
+      
+      // 標準解決 WebKit 彈性盒 justify-content: flex-end 溢出時無法捲動的寫法
+      if (index === 0) {
+        block.style.marginTop = 'auto'; 
+      }
+
+      const moneyDiv = document.createElement('div');
+      moneyDiv.className = 'money';
+      moneyDiv.innerText = Math.round(record.amount); // 四捨五入成整數
+      
+      const itemDiv = document.createElement('div');
+      itemDiv.className = 'item';
+      itemDiv.innerText = record.item;
+
+      if (record.isDeleting) {
+        moneyDiv.style.textDecoration = 'line-through';
+        itemDiv.style.textDecoration = 'line-through';
+      }
+      
+      // 實作自訂長按刪除＋單擊原地切換日期（防手勢衝突）
+      let pressTimer;
+      let isLongPress = false;
+      let dateTimer = null;
+      let showingDate = false;
+      
+      const startPress = function(e) {
+        clearTimeout(pressTimer);
+        isLongPress = false;
+        // 設定長按 700 毫秒觸發
+        pressTimer = setTimeout(function() {
+          isLongPress = true;
+          if (navigator.vibrate) {
+            navigator.vibrate(80); // 震動回饋
+          }
+          handleDeleteBlock(record, side);
+        }, 700);
+      };
+      
+      const cancelPress = function() {
+        clearTimeout(pressTimer);
+      };
+      
+      // 綁定行動端與桌面端觸控/滑鼠事件
+      block.addEventListener('touchstart', startPress, { passive: true });
+      block.addEventListener('touchend', cancelPress, { passive: true });
+      block.addEventListener('touchmove', cancelPress, { passive: true });
+      block.addEventListener('touchcancel', cancelPress, { passive: true });
+      
+      block.addEventListener('mousedown', startPress);
+      block.addEventListener('mouseup', cancelPress);
+      block.addEventListener('mouseleave', cancelPress);
+
+      // 單擊原地切換日期（2 秒自動切回，再點一次立即切回）
+      block.addEventListener('click', function() {
+        if (isLongPress) {
+          isLongPress = false;
+          return;
+        }
+        if (record.isDeleting) return;
+
+        clearTimeout(dateTimer);
+        if (showingDate) {
+          itemDiv.innerText = record.item;
+          showingDate = false;
+        } else {
+          itemDiv.innerText = record.date || '--/--';
+          showingDate = true;
+          dateTimer = setTimeout(function() {
+            itemDiv.innerText = record.item;
+            showingDate = false;
+          }, 2000);
+        }
+      });
+      
+      // 阻斷預設長按彈出選單行為
+      block.addEventListener('contextmenu', function(e) {
+        e.preventDefault();
+      });
+      
+      block.appendChild(moneyDiv);
+      block.appendChild(itemDiv);
+      container.appendChild(block);
+    });
+
+    // 渲染完成後自動捲動至最底部最新積木
+    container.scrollTop = container.scrollHeight;
+  }
+
+  // 自訂長按刪除確認流程（半透明＋刪除線，後端寫完後消失）
+  function handleDeleteBlock(record, side) {
+    if (record.isDeleting) {
+      showAlert('此筆正在刪除中，請稍候！');
+      return;
+    }
+
+    if (record.isPending || String(record.id).indexOf('temp_') === 0) {
+      showAlert('此筆尚在同步中，請等積木變實色後再刪除！');
+      return;
+    }
+
+    showConfirm('是否確認刪除「' + record.item + ' $' + Math.round(record.amount) + '」的紀錄？', function() {
+      if (record.isDeleting) return;
+
+      const targetList = (side === 'left') ? leftRecords : rightRecords;
+      if (targetList.indexOf(record) === -1) return;
+
+      // 標記刪除中：半透明＋刪除線，並即時扣除餘額
+      record.isDeleting = true;
+      recalculateAndRender();
+
+      pendingCount++;
+      apiPost('deleteRecord', { id: record.id })
+        .then(function(res) {
+          pendingCount = Math.max(0, pendingCount - 1);
+          if (res && res.success === false) {
+            record.isDeleting = false;
+            recalculateAndRender();
+            showAlert(res.message || '找不到資料，已還原畫面。');
+          } else {
+            const idx = targetList.indexOf(record);
+            if (idx > -1) targetList.splice(idx, 1);
+            recalculateAndRender();
+          }
+        })
+        .catch(function(err) {
+          pendingCount = Math.max(0, pendingCount - 1);
+          record.isDeleting = false;
+          recalculateAndRender();
+          handleError(err);
+        });
+    });
+  }
+
+  // 自訂 Alert
+  function showAlert(msg, callback) {
+    document.getElementById('modal-msg').innerText = msg;
+    const actions = document.getElementById('modal-actions');
+    actions.innerHTML = '';
+    
+    const btn = document.createElement('button');
+    btn.className = 'modal-btn modal-btn-ok';
+    btn.innerText = '確定';
+    btn.onclick = function() {
+      hideModal();
+      if (callback) callback();
+    };
+    
+    actions.appendChild(btn);
+    document.getElementById('custom-modal').style.display = 'flex';
+  }
+
+  // 自訂 Confirm
+  function showConfirm(msg, onConfirm) {
+    document.getElementById('modal-msg').innerText = msg;
+    const actions = document.getElementById('modal-actions');
+    actions.innerHTML = '';
+    
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'modal-btn modal-btn-cancel';
+    cancelBtn.innerText = '取消';
+    cancelBtn.onclick = hideModal;
+    
+    const confirmBtn = document.createElement('button');
+    confirmBtn.className = 'modal-btn modal-btn-confirm';
+    confirmBtn.innerText = '確認';
+    confirmBtn.onclick = function() {
+      hideModal();
+      if (onConfirm) onConfirm();
+    };
+    
+    actions.appendChild(cancelBtn);
+    actions.appendChild(confirmBtn);
+    document.getElementById('custom-modal').style.display = 'flex';
+  }
+
+  function hideModal() {
+    document.getElementById('custom-modal').style.display = 'none';
+  }
+
+  // 評估算式安全與數值計算
+  function evaluateFormula(expr) {
+    const cleanExpr = expr.replace(/\s+/g, '');
+    if (!cleanExpr) {
+      return '';
+    }
+    // 安全驗證規則
+    const safePattern = /^[0-9+\-*/().]+$/;
+    if (!safePattern.test(cleanExpr)) {
+      return '⚠️ 算式錯誤';
+    }
+    try {
+      const result = Function('"use strict"; return (' + cleanExpr + ')')();
+      if (typeof result !== 'number' || isNaN(result) || !isFinite(result)) {
+        return '⚠️ 算式錯誤';
+      }
+      return Math.round(result); // 立即四捨五入成整數 (TWD)
+    } catch (e) {
+      return '⚠️ 算式錯誤';
+    }
+  }
+
+  // 顯示雙排快捷列
+  function showShortcuts(side) {
+    const shortcutGrid = document.getElementById(side + '-shortcuts');
+    shortcutGrid.style.display = 'grid';
+  }
+
+  // 隱藏雙排快捷列
+  function hideShortcuts(side) {
+    const shortcutGrid = document.getElementById(side + '-shortcuts');
+    shortcutGrid.style.display = 'none';
+  }
+
+  // 處理輸入框字元插入（防止失焦）
+  function insertChar(inputId, char) {
+    const input = document.getElementById(inputId);
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const text = input.value;
+    const before = text.substring(0, start);
+    const after  = text.substring(end, text.length);
+    input.value = before + char + after;
+    input.selectionStart = input.selectionEnd = start + char.length;
+    input.focus();
+    
+    const side = inputId.split('-')[0];
+    handleInputChange(side);
+  }
+
+  // 即時計算與預覽更新
+  function handleInputChange(side) {
+    const amountInput = document.getElementById(side + '-amount');
+    const resultDiv = document.getElementById(side + '-result');
+    const expr = amountInput.value.trim();
+    
+    if (!expr) {
+      resultDiv.style.display = 'none';
+      resultDiv.innerHTML = '';
+      return;
+    }
+    
+    const result = evaluateFormula(expr);
+    if (result === '⚠️ 算式錯誤') {
+      resultDiv.innerText = '⚠️ 錯誤';
+      resultDiv.style.color = '#EF4444'; 
+      resultDiv.style.display = 'block';
+    } else if (result === '') {
+      resultDiv.style.display = 'none';
+      resultDiv.innerHTML = '';
+    } else {
+      resultDiv.innerText = '=' + result;
+      resultDiv.style.color = '#94A3B8'; 
+      resultDiv.style.display = 'block';
+    }
+  }
+
+  function submitRecord(side) {
+    const formulaStr = document.getElementById(side + '-amount').value.trim();
+    const item = document.getElementById(side + '-item').value.trim();
+    const payer = (side === 'left') ? currentUserA : currentUserB;
+    const targetList = (side === 'left') ? leftRecords : rightRecords;
+
+    if (!formulaStr || !item) {
+      showAlert('請輸入金額和買了啥！');
+      return;
+    }
+
+    const calculated = evaluateFormula(formulaStr);
+    if (calculated === '⚠️ 算式錯誤' || calculated === '') {
+      showAlert('算式錯誤，請修正金額！');
+      return;
+    }
+    if (calculated <= 0) {
+      showAlert('金額必須大於 0！');
+      return;
+    }
+
+    const now = new Date();
+    const todayStr = String(now.getMonth() + 1).padStart(2, '0') + '/' + String(now.getDate()).padStart(2, '0');
+
+    const tempId = 'temp_' + (++tempSeq);
+    const newRecord = {
+      id: tempId,
+      date: todayStr,
+      payer: payer,
+      amount: calculated,
+      item: item,
+      formula: formulaStr,
+      isPending: true
+    };
+
+    // 樂觀更新：立刻長出半透明積木並清空該側表單
+    targetList.push(newRecord);
+    resetSideForm(side);
+    recalculateAndRender();
+
+    pendingCount++;
+    apiPost('addRecord', {
+      payer: payer,
+      amount: calculated,
+      item: item,
+      formula: formulaStr
+    })
+      .then(function(res) {
+        pendingCount = Math.max(0, pendingCount - 1);
+        if (res && res.success) {
+          newRecord.id = res.id;
+          newRecord.isPending = false;
+          const blockEl = document.querySelector('.block[data-id="' + tempId + '"]');
+          if (blockEl) {
+            blockEl.dataset.id = String(res.id);
+            blockEl.style.opacity = '1';
+          }
+        } else {
+          const idx = targetList.indexOf(newRecord);
+          if (idx > -1) targetList.splice(idx, 1);
+          recalculateAndRender();
+          showAlert('寫入失敗，已還原畫面。');
+        }
+      })
+      .catch(function(err) {
+        pendingCount = Math.max(0, pendingCount - 1);
+        const idx = targetList.indexOf(newRecord);
+        if (idx > -1) targetList.splice(idx, 1);
+        recalculateAndRender();
+        handleError(err);
+      });
+  }
+
+  function submitLeft() {
+    submitRecord('left');
+  }
+
+  function submitRight() {
+    submitRecord('right');
+  }
+
+  function handleSettle() {
+    if (pendingCount > 0) {
+      showAlert('尚有資料同步中，請等積木變實色後再結清！');
+      return;
+    }
+
+    if (leftRecords.length === 0 && rightRecords.length === 0) {
+      showAlert('目前沒有未結清的紀錄！');
+      return;
+    }
+
+    let totalA = 0;
+    let totalB = 0;
+    leftRecords.forEach(function(r) {
+      if (!r.isDeleting) {
+        totalA += Number(r.amount) || 0;
+      }
+    });
+    rightRecords.forEach(function(r) {
+      if (!r.isDeleting) {
+        totalB += Number(r.amount) || 0;
+      }
+    });
+
+    const balance = Math.abs(totalA - totalB);
+    let payer = '';
+    if (totalA > totalB) {
+      payer = currentUserB;
+    } else if (totalB > totalA) {
+      payer = currentUserA;
+    }
+
+    const confirmMsg = (balance > 0)
+      ? ('確認結清（' + payer + '給 $' + Math.round(balance) + '）？')
+      : '確認結清？';
+
+    showConfirm(confirmMsg, function() {
+      if (pendingCount > 0) {
+        showAlert('尚有資料同步中，請等積木變實色後再結清！');
+        return;
+      }
+
+      const expectedCount = leftRecords.length + rightRecords.length;
+      const prevLeft = leftRecords.slice();
+      const prevRight = rightRecords.slice();
+
+      // 樂觀清空雙塔與餘額
+      leftRecords = [];
+      rightRecords = [];
+      recalculateAndRender();
+
+      pendingCount++;
+      apiPost('settle', { expectedCount: expectedCount })
+        .then(function(res) {
+          pendingCount = Math.max(0, pendingCount - 1);
+          if (!res || res.success === false) {
+            leftRecords = prevLeft.concat(leftRecords);
+            rightRecords = prevRight.concat(rightRecords);
+            recalculateAndRender();
+            showAlert('結清失敗，已還原畫面。');
+          }
+        })
+        .catch(function(err) {
+          pendingCount = Math.max(0, pendingCount - 1);
+          leftRecords = prevLeft.concat(leftRecords);
+          rightRecords = prevRight.concat(rightRecords);
+          recalculateAndRender();
+          handleError(err);
+        });
+    });
+  }
+
+  function resetSideForm(side) {
+    document.getElementById(side + '-amount').value = '';
+    document.getElementById(side + '-item').value = '';
+    document.getElementById(side + '-shortcuts').style.display = 'none';
+    document.getElementById(side + '-result').style.display = 'none';
+    document.getElementById(side + '-result').innerHTML = '';
+  }
+
+  function resetForms() {
+    resetSideForm('left');
+    resetSideForm('right');
+  }
+
+  function setLoadingState(isDisabled) {
+    document.getElementById('btn-left-send').disabled = isDisabled;
+    document.getElementById('btn-right-send').disabled = isDisabled;
+    document.getElementById('btn-settle').disabled = isDisabled;
+  }
+</script>
+</body>
+</html>
