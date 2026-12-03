@@ -6,13 +6,14 @@
 <title>代墊帳本</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:#c7f0ff;max-width:430px;margin:0 auto;overflow:hidden;}
+body{font-family:Arial,sans-serif;background:#c7f0ff;max-width:430px;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;}
 .hud{
 background:#0B4F7A;
 box-shadow:0 4px 12px rgba(0,0,0,.25);
 height:52px;
 position:relative;
 overflow:hidden;
+flex-shrink:0;
 }
 
 /* V17唯一修改：三元素獨立定位 */
@@ -53,11 +54,13 @@ font-size:15px;
 font-weight:700;
 }
 
-.main{display:flex;gap:8px;padding:8px;}
-.col{flex:1;display:flex;flex-direction:column;}
+.main{display:flex;gap:8px;padding:8px;flex:1;min-height:0;}
+.col{flex:1;display:flex;flex-direction:column;min-height:0;}
 .towerbox{
-height:312px;
+flex:1;
+min-height:180px;
 background:#ffffff;
+border:1.5px solid #94A3B8;
 border-radius:20px;
 padding:10px;
 display:flex;
@@ -103,6 +106,7 @@ background:#F8FAFC;
 box-shadow:0 2px 8px rgba(0,0,0,.08);
 border-radius:20px;
 padding:10px;
+flex-shrink:0;
 }
 .formtitle{
 text-align:center;
@@ -320,6 +324,35 @@ background: #E2E8F0;
   let tempSeq = 0;
 
   window.onload = loadData;
+
+  (function setupKeyboardViewport() {
+    function scrollFocusedForm() {
+      const active = document.activeElement;
+      if (!active || active.tagName !== 'INPUT') return;
+      const formEl = active.closest('.form');
+      if (formEl) {
+        formEl.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      }
+    }
+
+    if (window.visualViewport) {
+      const updateBottomPadding = function() {
+        const kbHeight = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);
+        document.body.style.paddingBottom = kbHeight > 0 ? (kbHeight + 'px') : '';
+        if (kbHeight > 0) {
+          setTimeout(scrollFocusedForm, 50);
+        }
+      };
+      window.visualViewport.addEventListener('resize', updateBottomPadding);
+      window.visualViewport.addEventListener('scroll', updateBottomPadding);
+    }
+
+    document.querySelectorAll('.form input').forEach(function(inputEl) {
+      inputEl.addEventListener('focus', function() {
+        setTimeout(scrollFocusedForm, 250);
+      });
+    });
+  })();
 
   window.addEventListener('beforeunload', function(e) {
     if (pendingCount > 0) {
