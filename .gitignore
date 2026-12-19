@@ -1,0 +1,11 @@
+上前端.bat
+上後端.bat
+.clasp.json
+.clasprc.json
+.env
+.env.*
+*.key
+*.pem
+*serviceAccount*.json
+.DS_Store
+Thumbs.db
